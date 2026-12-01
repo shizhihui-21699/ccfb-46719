@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清式大木作尺寸推算</title>
+<style>
+  :root { --bg:#f7f3ea; --fg:#2b2620; --accent:#8a5a2b; --card:#fffdf8; --line:#d8cdbb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1a16; --fg:#e8e0d2; --accent:#d3a06a; --card:#27231d; --line:#463e33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right));
+         background:var(--bg); color:var(--fg); font:15px/1.7 "Songti SC","SimSun",serif; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  h1 { font-size:24px; color:var(--accent); margin:0 0 4px; }
+  p.sub { margin:0 0 20px; color:var(--fg); opacity:.75; }
+  .grid { display:grid; grid-template-columns:320px 1fr; gap:20px; }
+  @media (max-width:820px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  label { display:block; font-size:13px; margin:10px 0 3px; }
+  input, select { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px;
+                  background:transparent; color:var(--fg); font-size:14px; }
+  button { margin-top:16px; width:100%; padding:10px; border:0; border-radius:7px;
+           background:var(--accent); color:#fff; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.55; }
+  .hint { font-size:12px; opacity:.65; margin-top:2px; }
+  pre { white-space:pre-wrap; word-break:break-word; font:12px/1.6 ui-monospace,Menlo,monospace;
+        max-height:70vh; overflow:auto; margin:0; }
+  .err { color:#b3261e; white-space:pre-wrap; }
+  h2 { font-size:16px; margin:0 0 8px; color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>清式大木作尺寸推算</h1>
+  <p class="sub">按清工部《工程做法则例》常用比例，以斗口（大式）或檐柱径 D（小式）为模数推算。尺寸以营造尺（1 尺 ≈ 320 mm）计。</p>
+  <div class="grid">
+    <form class="card" id="f">
+      <label>形制</label>
+      <select name="has_dougong" id="has_dougong">
+        <option value="1">大式（带斗栱，斗口模数）</option>
+        <option value="0">小式（无斗栱，檐柱径模数）</option>
+      </select>
+
+      <label>建筑等级（1 最高，映射斗口等第）</label>
+      <input name="grade" type="number" min="1" max="7" value="3">
+      <div class="hint">带斗栱时用；亦可直接在下面指定斗口，斗口优先。</div>
+
+      <label>斗口（营造尺，留空按等级取）</label>
+      <input name="doukou_chi" type="number" step="0.05" placeholder="如 0.5">
+
+      <label>斗栱踩数</label>
+      <select name="dougong_cai">
+        <option>3</option><option selected>5</option><option>7</option><option>9</option>
+      </select>
+
+      <label>面阔间数</label>
+      <input name="bays" type="number" min="1" max="11" value="3">
+
+      <label>檩数（决定步架数）</label>
+      <select name="chunlin">
+        <option>3</option><option>5</option><option selected>7</option><option>9</option><option>11</option>
+      </select>
+
+      <label>明间面阔（营造尺，留空按则例默认）</label>
+      <input name="mingjian_chi" type="number" step="0.1" placeholder="大式默认77斗口；小式默认10尺">
+
+      <label>统一步架（营造尺，留空按檐步/内步分档）</label>
+      <input name="uniform_step_chi" type="number" step="0.1">
+
+      <button type="submit">推算</button>
+    </form>
+
+    <div class="card">
+      <h2>推算结果</h2>
+      <div id="out" class="hint">提交后在此显示 JSON 结果。</div>
+    </div>
+  </div>
+</div>
+<script>
+const form = document.getElementById('f');
+const out = document.getElementById('out');
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(form);
+  const payload = {};
+  for (const [k, v] of fd.entries()) {
+    if (v === '') continue;
+    payload[k] = (k === 'has_dougong') ? (v === '1') : Number(v);
+  }
+  out.classList.remove('err');
+  out.textContent = '推算中…';
+  try {
+    const resp = await fetch('/api/calc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await resp.json();
+    out.innerHTML = '<pre>' + JSON.stringify(json, null, 2) + '</pre>';
+    if (!json.ok) out.classList.add('err');
+  } catch (err) {
+    out.classList.add('err');
+    out.textContent = '请求失败：' + err;
+  }
+});
+</script>
+</body>
+</html>
